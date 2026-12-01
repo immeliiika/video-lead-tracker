@@ -18,6 +18,7 @@ class VLT_Likes_Controller {
 		add_action( 'rest_api_init', [ self::class, 'register_rest' ] );
 		add_filter( 'rest_post_query', [ self::class, 'filter_popular_rest_query' ], 10, 2 );
 		add_filter( 'rest_vlt_video_query', [ self::class, 'filter_popular_rest_query' ], 10, 2 );
+		add_filter( 'posts_clauses', [ self::class, 'filter_popular_posts_clauses' ], 20, 2 );
 
 		add_action( 'wp_enqueue_scripts', [ self::class, 'enqueue_auth_bridge' ] );
 		add_action( 'wp_ajax_karno_toggle_saved_video', [ self::class, 'ajax_toggle_saved_video' ] );
@@ -112,43 +113,28 @@ class VLT_Likes_Controller {
 	}
 
 	/**
-	 * Sort REST queries by most likes when `karno_sort=popular` is passed,
-	 * preserving posts with zero likes (no meta key yet).
+	 * Mark REST queries with `karno_popular_sort` when `karno_sort=popular` is passed.
 	 */
 	public static function filter_popular_rest_query( $args, $request ) {
-		if ( 'popular' !== $request->get_param( 'karno_sort' ) ) {
-			return $args;
+		if ( 'popular' === $request->get_param( 'karno_sort' ) ) {
+			$args['karno_popular_sort'] = 1;
 		}
-
-		$likes_meta = [
-			'relation'              => 'OR',
-			'karno_likes_clause'    => [
-				'key'     => '_karno_likes_count',
-				'type'    => 'NUMERIC',
-				'compare' => 'EXISTS',
-			],
-			'karno_no_likes_clause' => [
-				'key'     => '_karno_likes_count',
-				'compare' => 'NOT EXISTS',
-			],
-		];
-
-		if ( ! empty( $args['meta_query'] ) && is_array( $args['meta_query'] ) ) {
-			$args['meta_query'] = [
-				'relation' => 'AND',
-				$args['meta_query'],
-				$likes_meta,
-			];
-		} else {
-			$args['meta_query'] = $likes_meta;
-		}
-
-		$args['orderby'] = [
-			'karno_likes_clause' => 'DESC',
-			'date'               => 'DESC',
-		];
-
 		return $args;
+	}
+
+	/**
+	 * Order posts/videos by numeric `_karno_likes_count` DESC (treating missing meta as 0),
+	 * then by post_date DESC, without altering joins or duplicating rows.
+	 */
+	public static function filter_popular_posts_clauses( $clauses, $query ) {
+		if ( ! $query->get( 'karno_popular_sort' ) ) {
+			return $clauses;
+		}
+
+		global $wpdb;
+		$clauses['orderby'] = "COALESCE((SELECT CAST(pm.meta_value AS UNSIGNED) FROM {$wpdb->postmeta} pm WHERE pm.post_id = {$wpdb->posts}.ID AND pm.meta_key = '_karno_likes_count' ORDER BY pm.meta_id DESC LIMIT 1), 0) DESC, {$wpdb->posts}.post_date DESC";
+
+		return $clauses;
 	}
 
 	/**

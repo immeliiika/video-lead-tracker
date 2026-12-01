@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.1] - 2026-12-01
+
+### Fixed
+- **Popular sorting order (`karno_sort=popular`)**: replaced the `WP_Meta_Query` `EXISTS`/`NOT EXISTS` `OR` clause (which sorted posts without `_karno_likes_count` before liked posts) with a `posts_clauses` scalar subquery `COALESCE((SELECT CAST(pm.meta_value AS UNSIGNED) ...), 0) DESC, post_date DESC` so highest-liked posts and videos always sort first.
+
+### Changed
+- `VLT_VERSION` bumped 1.6.0 → 1.6.1.
+
+---
+
 ## [1.6.0] - 2026-12-01
 
 ### Added
