@@ -24,52 +24,59 @@
 	};
 	window.vltState = vltState;
 
-	// DOM refs
-	var wrapper, formContainer, videoContainer, loadingEl;
-	var formEl, nameInput, mobileInput, submitBtn, errorEl;
-	var otpContainer, otpForm, otpInput, otpSubmitBtn, otpErrorEl, resendBtn, resendCountdownEl;
+	var instances         = [];
+	var sessionInitPromise = null;
+	var sessionResolved   = false;
+	var sessionKnownLead  = false;
 
 	// -------------------------------------------------------------------------
 	// Boot
 	// -------------------------------------------------------------------------
 
-	document.addEventListener( 'DOMContentLoaded', function () {
-		wrapper = document.querySelector( '.vlt-wrapper' );
-		if ( ! wrapper ) return;
+	function bootAll() {
+		var wrappers = document.querySelectorAll( '.vlt-wrapper' );
+		if ( ! wrappers.length ) return;
 
-		formContainer  = wrapper.querySelector( '.vlt-form-container' );
-		videoContainer = wrapper.querySelector( '.vlt-video-container' );
-		loadingEl      = wrapper.querySelector( '.vlt-loading' );
-		formEl             = wrapper.querySelector( '.vlt-lead-form' );
-		nameInput          = wrapper.querySelector( '#vlt-name' );
-		mobileInput        = wrapper.querySelector( '#vlt-mobile' );
-		submitBtn          = wrapper.querySelector( '.vlt-lead-form .vlt-submit-btn' );
-		errorEl            = wrapper.querySelector( '.vlt-lead-form .vlt-form-error' );
-		otpContainer       = wrapper.querySelector( '.vlt-otp-container' );
-		otpForm            = wrapper.querySelector( '.vlt-otp-form' );
-		otpInput           = wrapper.querySelector( '#vlt-otp-code' );
-		otpSubmitBtn       = wrapper.querySelector( '.vlt-otp-form .vlt-submit-btn' );
-		otpErrorEl         = wrapper.querySelector( '.vlt-otp-form .vlt-form-error' );
-		resendBtn          = wrapper.querySelector( '.vlt-resend-btn' );
-		resendCountdownEl  = wrapper.querySelector( '.vlt-resend-countdown' );
+		var newlyAdded = [];
+		for ( var i = 0; i < wrappers.length; i++ ) {
+			var el = wrappers[ i ];
+			if ( el.getAttribute( 'data-vlt-booted' ) === '1' ) continue;
+			el.setAttribute( 'data-vlt-booted', '1' );
+			var inst = createInstance( el );
+			instances.push( inst );
+			newlyAdded.push( inst );
+		}
 
-		loadIdentity();
-		showLoading();
-		initSession();
+		if ( ! newlyAdded.length ) return;
 
-		if ( mobileInput ) {
-			mobileInput.addEventListener( 'input', handleMobileInput );
+		if ( sessionResolved ) {
+			newlyAdded.forEach( function ( inst ) {
+				if ( sessionKnownLead ) {
+					inst.showVideo();
+				} else {
+					inst.showForm();
+				}
+			} );
+			return;
 		}
-		if ( formEl ) {
-			formEl.addEventListener( 'submit', handleFormSubmit );
+
+		newlyAdded.forEach( function ( inst ) {
+			inst.showLoading();
+		} );
+
+		if ( ! sessionInitPromise ) {
+			loadIdentity();
+			sessionInitPromise = initSession();
 		}
-		if ( otpForm ) {
-			otpForm.addEventListener( 'submit', handleOtpSubmit );
-		}
-		if ( resendBtn ) {
-			resendBtn.addEventListener( 'click', handleOtpResend );
-		}
-	} );
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', bootAll );
+	} else {
+		bootAll();
+	}
+	document.addEventListener( 'elementor/popup/show', bootAll );
+	window.vltInit = bootAll;
 
 	// -------------------------------------------------------------------------
 	// Identity — localStorage with cookie fallback
@@ -158,16 +165,16 @@
 		if ( vltState.visitorUuid   ) body.visitor_uuid   = vltState.visitorUuid;
 		if ( vltState.identityToken ) body.identity_token = vltState.identityToken;
 
-		apiFetch( 'session/init', body )
+		return apiFetch( 'session/init', body )
 			.then( function ( res ) {
+				if ( res.identity_invalid ) {
+					clearIdentity();
+				}
+
 				vltState.visitorUuid   = res.visitor_uuid;
 				vltState.sessionUuid   = res.session_uuid;
 				vltState.leadId        = res.lead_id        || null;
 				vltState.identityToken = res.identity_token || null;
-
-				if ( res.identity_invalid ) {
-					clearIdentity();
-				}
 
 				if ( res.identity_token ) {
 					saveIdentity( {
@@ -179,202 +186,311 @@
 
 				startPageTracking();
 
-				if ( res.known_lead && ! res.show_form ) {
-					showVideo();
-				} else {
-					showForm();
-				}
+				sessionResolved  = true;
+				sessionKnownLead = Boolean( res.known_lead && ! res.show_form );
+
+				instances.forEach( function ( inst ) {
+					if ( sessionKnownLead ) {
+						inst.showVideo();
+					} else {
+						inst.showForm();
+					}
+				} );
 			} )
 			.catch( function () {
-				showForm();
-			} );
-	}
-
-	// -------------------------------------------------------------------------
-	// Form submit
-	// -------------------------------------------------------------------------
-
-	function handleMobileInput() {
-		var val = mobileInput.value;
-
-		// Persian (۰–۹) and Arabic-Indic (٠–٩) numerals → Latin digits
-		val = val.replace( /[\u06F0-\u06F9]/g, function ( c ) {
-			return String( c.charCodeAt( 0 ) - 0x06F0 );
-		} );
-		val = val.replace( /[\u0660-\u0669]/g, function ( c ) {
-			return String( c.charCodeAt( 0 ) - 0x0660 );
-		} );
-
-		// Strip anything that is not a digit
-		val = val.replace( /\D/g, '' );
-
-		// Auto-prepend 0 when number starts with 9 (e.g. 9123456789 → 09123456789)
-		if ( val.charAt( 0 ) === '9' ) {
-			val = '0' + val;
-		}
-
-		// Cap at 11 digits
-		if ( val.length > 11 ) {
-			val = val.slice( 0, 11 );
-		}
-
-		mobileInput.value = val;
-	}
-
-	function handleFormSubmit( e ) {
-		e.preventDefault();
-		hideError();
-		setSubmitting( true );
-
-		var name   = nameInput   ? nameInput.value.trim()   : '';
-		var mobile = mobileInput ? mobileInput.value.trim() : '';
-
-		if ( ! name || ! mobile ) {
-			showError( i18n.fillAllFields || 'Please fill in all fields.' );
-			setSubmitting( false );
-			return;
-		}
-
-		apiFetch( 'lead/submit', {
-			visitor_uuid: vltState.visitorUuid,
-			session_uuid: vltState.sessionUuid,
-			name:         name,
-			mobile:       mobile,
-		} )
-			.then( function ( res ) {
-				vltState.leadId           = res.lead_id;
-				vltState.identityToken    = res.identity_token;
-				vltState.normalizedMobile = res.normalized_mobile || null;
-
-				saveIdentity( {
-					visitor_uuid:   vltState.visitorUuid,
-					lead_id:        res.lead_id,
-					identity_token: res.identity_token,
-					mobile_hash:    res.mobile_hash || null,
+				sessionResolved  = true;
+				sessionKnownLead = false;
+				instances.forEach( function ( inst ) {
+					inst.showForm();
 				} );
-
-				if ( cfg.otp && cfg.otp.enabled ) {
-					showOtpStep();
-				} else {
-					showVideo();
-				}
-			} )
-			.catch( function ( err ) {
-				showError( ( err && err.message ) || i18n.submitError || 'Submission failed.' );
-				setSubmitting( false );
 			} );
 	}
 
 	// -------------------------------------------------------------------------
-	// OTP step
+	// Per-wrapper controller
 	// -------------------------------------------------------------------------
 
-	function showOtpStep() {
-		var hint = otpContainer && otpContainer.querySelector( '.vlt-otp-hint' );
-		if ( hint ) {
-			hint.textContent = ( i18n.otpSentTo || 'A verification code was sent to' )
-				+ ' ' + maskMobile( vltState.normalizedMobile );
+	function createInstance( wrapper ) {
+		var videoKey      = wrapper.getAttribute( 'data-video-key' ) || VIDEO_KEY;
+		var otpAttr       = wrapper.getAttribute( 'data-otp-enabled' );
+		var otpEnabled    = otpAttr !== null ? ( otpAttr === '1' ) : Boolean( cfg.otp && cfg.otp.enabled );
+		var submitText    = wrapper.getAttribute( 'data-submit-text' ) || cfg.submitText || 'Watch Now';
+
+		var formContainer     = wrapper.querySelector( '.vlt-form-container' );
+		var videoContainer    = wrapper.querySelector( '.vlt-video-container' );
+		var loadingEl         = wrapper.querySelector( '.vlt-loading' );
+		var formEl            = wrapper.querySelector( '.vlt-lead-form' );
+		var nameInput         = wrapper.querySelector( '.vlt-lead-form input[name="name"], #vlt-name' );
+		var mobileInput       = wrapper.querySelector( '.vlt-lead-form input[name="mobile"], #vlt-mobile' );
+		var submitBtn         = wrapper.querySelector( '.vlt-lead-form .vlt-submit-btn' );
+		var errorEl           = wrapper.querySelector( '.vlt-lead-form .vlt-form-error' );
+		var otpContainer      = wrapper.querySelector( '.vlt-otp-container' );
+		var otpForm           = wrapper.querySelector( '.vlt-otp-form' );
+		var otpInput          = wrapper.querySelector( '.vlt-otp-form input[name="otp_code"], #vlt-otp-code' );
+		var otpSubmitBtn      = wrapper.querySelector( '.vlt-otp-form .vlt-submit-btn' );
+		var otpErrorEl        = wrapper.querySelector( '.vlt-otp-form .vlt-form-error' );
+		var resendBtn         = wrapper.querySelector( '.vlt-resend-btn' );
+		var resendCountdownEl = wrapper.querySelector( '.vlt-resend-countdown' );
+
+		if ( mobileInput ) {
+			mobileInput.addEventListener( 'input', handleMobileInput );
+		}
+		if ( formEl ) {
+			formEl.addEventListener( 'submit', handleFormSubmit );
+		}
+		if ( otpForm ) {
+			otpForm.addEventListener( 'submit', handleOtpSubmit );
+		}
+		if ( resendBtn ) {
+			resendBtn.addEventListener( 'click', handleOtpResend );
 		}
 
-		if ( loadingEl      ) loadingEl.style.display      = 'none';
-		if ( formContainer  ) formContainer.style.display  = 'none';
-		if ( videoContainer ) videoContainer.style.display = 'none';
-		setAriaHidden( formContainer,  true );
-		setAriaHidden( videoContainer, true );
+		function handleMobileInput() {
+			var val = mobileInput.value;
 
-		if ( otpContainer ) {
-			otpContainer.style.display = '';
-			setAriaHidden( otpContainer, false );
-		}
-
-		sendOtp();
-		if ( otpInput ) otpInput.focus();
-	}
-
-	function sendOtp() {
-		apiFetch( 'otp/send', {
-			normalized_mobile: vltState.normalizedMobile,
-			visitor_uuid:      vltState.visitorUuid,
-			session_uuid:      vltState.sessionUuid,
-		} )
-			.then( function () {
-				startResendCountdown( ( cfg.otp && cfg.otp.cooldown ) || 60 );
-			} )
-			.catch( function ( err ) {
-				showOtpError( ( err && err.message ) || i18n.otpSendError || 'Failed to send code.' );
-				// Re-enable resend button so the user can try again (covers both the
-				// initial send failure and subsequent resend failures).
-				if ( resendBtn ) resendBtn.disabled = false;
+			// Persian (۰–۹) and Arabic-Indic (٠–٩) numerals → Latin digits
+			val = val.replace( /[\u06F0-\u06F9]/g, function ( c ) {
+				return String( c.charCodeAt( 0 ) - 0x06F0 );
 			} );
-	}
-
-	function handleOtpSubmit( e ) {
-		e.preventDefault();
-		hideOtpError();
-		if ( otpSubmitBtn ) otpSubmitBtn.disabled = true;
-
-		var code = otpInput ? otpInput.value.trim() : '';
-		if ( ! code ) {
-			showOtpError( i18n.enterCode || 'Please enter the verification code.' );
-			if ( otpSubmitBtn ) otpSubmitBtn.disabled = false;
-			return;
-		}
-
-		apiFetch( 'otp/verify', {
-			normalized_mobile: vltState.normalizedMobile,
-			code:              code,
-			visitor_uuid:      vltState.visitorUuid,
-		} )
-			.then( function () {
-				if ( otpContainer ) {
-					otpContainer.style.display = 'none';
-					setAriaHidden( otpContainer, true );
-				}
-				showVideo();
-			} )
-			.catch( function ( err ) {
-				showOtpError( ( err && err.message ) || i18n.otpInvalid || 'Invalid code. Please try again.' );
-				if ( otpSubmitBtn ) otpSubmitBtn.disabled = false;
+			val = val.replace( /[\u0660-\u0669]/g, function ( c ) {
+				return String( c.charCodeAt( 0 ) - 0x0660 );
 			} );
-	}
 
-	function handleOtpResend() {
-		if ( resendBtn ) resendBtn.disabled = true;
-		hideOtpError();
-		sendOtp();
-	}
+			// Strip anything that is not a digit
+			val = val.replace( /\D/g, '' );
 
-	function startResendCountdown( seconds ) {
-		if ( resendBtn        ) resendBtn.disabled        = true;
-		if ( resendCountdownEl ) resendCountdownEl.textContent = '(' + seconds + 's)';
-
-		var remaining = seconds;
-		var timer = setInterval( function () {
-			remaining -= 1;
-			if ( remaining <= 0 ) {
-				clearInterval( timer );
-				if ( resendBtn         ) resendBtn.disabled         = false;
-				if ( resendCountdownEl ) resendCountdownEl.textContent = '';
-			} else {
-				if ( resendCountdownEl ) resendCountdownEl.textContent = '(' + remaining + 's)';
+			// Normalize international 0098 / 98 prefix before local 9xxxxxxxxx rule
+			if ( val.indexOf( '0098' ) === 0 ) {
+				val = '0' + val.slice( 4 );
+			} else if ( val.indexOf( '989' ) === 0 && val.length >= 12 ) {
+				val = '0' + val.slice( 2 );
+			} else if ( val.charAt( 0 ) === '9' && val.indexOf( '98' ) !== 0 ) {
+				val = '0' + val;
 			}
-		}, 1000 );
+
+			// Cap at 11 digits
+			if ( val.length > 11 ) {
+				val = val.slice( 0, 11 );
+			}
+
+			mobileInput.value = val;
+		}
+
+		function handleFormSubmit( e ) {
+			e.preventDefault();
+			hideError();
+			setSubmitting( true );
+
+			var name   = nameInput   ? nameInput.value.trim()   : '';
+			var mobile = mobileInput ? mobileInput.value.trim() : '';
+
+			if ( ! name || ! mobile ) {
+				showError( i18n.fillAllFields || 'Please fill in all fields.' );
+				setSubmitting( false );
+				return;
+			}
+
+			apiFetch( 'lead/submit', {
+				visitor_uuid: vltState.visitorUuid,
+				session_uuid: vltState.sessionUuid,
+				video_key:    videoKey,
+				page_url:     window.location.href,
+				name:         name,
+				mobile:       mobile,
+			} )
+				.then( function ( res ) {
+					vltState.leadId           = res.lead_id;
+					vltState.visitorUuid      = res.visitor_uuid      || vltState.visitorUuid;
+					vltState.sessionUuid      = res.session_uuid      || vltState.sessionUuid;
+					vltState.identityToken    = res.identity_token    || vltState.identityToken;
+					vltState.normalizedMobile = res.normalized_mobile || null;
+
+					saveIdentity( {
+						visitor_uuid:   vltState.visitorUuid,
+						lead_id:        res.lead_id,
+						identity_token: vltState.identityToken,
+						mobile_hash:    res.mobile_hash || null,
+					} );
+
+					startPageTracking();
+
+					if ( otpEnabled ) {
+						showOtpStep();
+					} else {
+						sessionKnownLead = true;
+						instances.forEach( function ( inst ) {
+							inst.showVideo();
+						} );
+					}
+				} )
+				.catch( function ( err ) {
+					showError( ( err && err.message ) || i18n.submitError || 'Submission failed.' );
+					setSubmitting( false );
+				} );
+		}
+
+		function showOtpStep() {
+			var hint = otpContainer && otpContainer.querySelector( '.vlt-otp-hint' );
+			if ( hint ) {
+				hint.textContent = ( i18n.otpSentTo || 'A verification code was sent to' )
+					+ ' ' + maskMobile( vltState.normalizedMobile );
+			}
+
+			if ( loadingEl      ) loadingEl.style.display      = 'none';
+			if ( formContainer  ) formContainer.style.display  = 'none';
+			if ( videoContainer ) videoContainer.style.display = 'none';
+			setAriaHidden( formContainer,  true );
+			setAriaHidden( videoContainer, true );
+
+			if ( otpContainer ) {
+				otpContainer.style.display = '';
+				setAriaHidden( otpContainer, false );
+			}
+
+			sendOtp();
+			if ( otpInput ) otpInput.focus();
+		}
+
+		function sendOtp() {
+			apiFetch( 'otp/send', {
+				normalized_mobile: vltState.normalizedMobile,
+				visitor_uuid:      vltState.visitorUuid,
+				session_uuid:      vltState.sessionUuid,
+			} )
+				.then( function () {
+					startResendCountdown( ( cfg.otp && cfg.otp.cooldown ) || 60 );
+				} )
+				.catch( function ( err ) {
+					showOtpError( ( err && err.message ) || i18n.otpSendError || 'Failed to send code.' );
+					if ( resendBtn ) resendBtn.disabled = false;
+				} );
+		}
+
+		function handleOtpSubmit( e ) {
+			e.preventDefault();
+			hideOtpError();
+			if ( otpSubmitBtn ) otpSubmitBtn.disabled = true;
+
+			var code = otpInput ? otpInput.value.trim() : '';
+			if ( ! code ) {
+				showOtpError( i18n.enterCode || 'Please enter the verification code.' );
+				if ( otpSubmitBtn ) otpSubmitBtn.disabled = false;
+				return;
+			}
+
+			apiFetch( 'otp/verify', {
+				normalized_mobile: vltState.normalizedMobile,
+				code:              code,
+				visitor_uuid:      vltState.visitorUuid,
+			} )
+				.then( function () {
+					sessionKnownLead = true;
+					instances.forEach( function ( inst ) {
+						inst.showVideo();
+					} );
+				} )
+				.catch( function ( err ) {
+					showOtpError( ( err && err.message ) || i18n.otpInvalid || 'Invalid code. Please try again.' );
+					if ( otpSubmitBtn ) otpSubmitBtn.disabled = false;
+				} );
+		}
+
+		function handleOtpResend() {
+			if ( resendBtn ) resendBtn.disabled = true;
+			hideOtpError();
+			sendOtp();
+		}
+
+		function startResendCountdown( seconds ) {
+			if ( resendBtn         ) resendBtn.disabled            = true;
+			if ( resendCountdownEl ) resendCountdownEl.textContent = '(' + seconds + 's)';
+
+			var remaining = seconds;
+			var timer = setInterval( function () {
+				remaining -= 1;
+				if ( remaining <= 0 ) {
+					clearInterval( timer );
+					if ( resendBtn         ) resendBtn.disabled            = false;
+					if ( resendCountdownEl ) resendCountdownEl.textContent = '';
+				} else {
+					if ( resendCountdownEl ) resendCountdownEl.textContent = '(' + remaining + 's)';
+				}
+			}, 1000 );
+		}
+
+		function showOtpError( msg ) {
+			if ( otpErrorEl ) {
+				otpErrorEl.textContent   = msg;
+				otpErrorEl.style.display = '';
+			}
+		}
+
+		function hideOtpError() {
+			if ( otpErrorEl ) otpErrorEl.style.display = 'none';
+		}
+
+		function showLoading() {
+			setAriaHidden( formContainer,  true );
+			setAriaHidden( videoContainer, true );
+			if ( loadingEl      ) loadingEl.style.display      = '';
+			if ( formContainer  ) formContainer.style.display  = 'none';
+			if ( videoContainer ) videoContainer.style.display = 'none';
+		}
+
+		function showForm() {
+			if ( loadingEl      ) loadingEl.style.display      = 'none';
+			if ( videoContainer ) videoContainer.style.display = 'none';
+			setAriaHidden( videoContainer, true );
+			setAriaHidden( formContainer,  false );
+			if ( formContainer ) formContainer.style.display = '';
+		}
+
+		function showVideo() {
+			if ( loadingEl     ) loadingEl.style.display     = 'none';
+			if ( formContainer ) formContainer.style.display = 'none';
+			if ( otpContainer  ) {
+				otpContainer.style.display = 'none';
+				setAriaHidden( otpContainer, true );
+			}
+			setAriaHidden( formContainer,  true );
+			setAriaHidden( videoContainer, false );
+			if ( videoContainer ) videoContainer.style.display = '';
+
+			// Signal other modules (video tracker — Phase 11) that the video is ready.
+			document.dispatchEvent( new CustomEvent( 'vlt:videoReady', {
+				detail: { state: vltState, videoKey: videoKey, wrapper: wrapper },
+			} ) );
+		}
+
+		function showError( msg ) {
+			if ( errorEl ) {
+				errorEl.textContent   = msg;
+				errorEl.style.display = '';
+			}
+		}
+
+		function hideError() {
+			if ( errorEl ) errorEl.style.display = 'none';
+		}
+
+		function setSubmitting( submitting ) {
+			if ( ! submitBtn ) return;
+			submitBtn.disabled    = submitting;
+			submitBtn.textContent = submitting
+				? ( i18n.submitting || 'Please wait…' )
+				: submitText;
+		}
+
+		return {
+			showLoading: showLoading,
+			showForm:    showForm,
+			showVideo:   showVideo,
+		};
 	}
 
 	function maskMobile( mobile ) {
 		if ( ! mobile || mobile.length < 8 ) return mobile || '';
 		return mobile.slice( 0, 4 ) + '****' + mobile.slice( -4 );
-	}
-
-	function showOtpError( msg ) {
-		if ( otpErrorEl ) {
-			otpErrorEl.textContent  = msg;
-			otpErrorEl.style.display = '';
-		}
-	}
-
-	function hideOtpError() {
-		if ( otpErrorEl ) otpErrorEl.style.display = 'none';
 	}
 
 	// -------------------------------------------------------------------------
@@ -466,7 +582,10 @@
 		var sent    = false;
 
 		if ( navigator.sendBeacon ) {
-			sent = navigator.sendBeacon( url, new Blob( [ payload ], { type: 'application/json' } ) );
+			var beaconUrl = NONCE
+				? url + ( url.indexOf( '?' ) === -1 ? '?' : '&' ) + '_wpnonce=' + encodeURIComponent( NONCE )
+				: url;
+			sent = navigator.sendBeacon( beaconUrl, new Blob( [ payload ], { type: 'application/json' } ) );
 		}
 
 		if ( ! sent ) {
@@ -477,59 +596,6 @@
 				keepalive: true,
 			} ).catch( function () {} );
 		}
-	}
-
-	// -------------------------------------------------------------------------
-	// UI helpers
-	// -------------------------------------------------------------------------
-
-	function showLoading() {
-		setAriaHidden( formContainer,  true );
-		setAriaHidden( videoContainer, true );
-		if ( loadingEl ) loadingEl.style.display = '';
-		if ( formContainer  ) formContainer.style.display  = 'none';
-		if ( videoContainer ) videoContainer.style.display = 'none';
-	}
-
-	function showForm() {
-		if ( loadingEl      ) loadingEl.style.display      = 'none';
-		if ( videoContainer ) videoContainer.style.display = 'none';
-		setAriaHidden( videoContainer, true );
-		setAriaHidden( formContainer, false );
-		if ( formContainer ) formContainer.style.display = '';
-		if ( nameInput ) nameInput.focus();
-	}
-
-	function showVideo() {
-		if ( loadingEl     ) loadingEl.style.display     = 'none';
-		if ( formContainer ) formContainer.style.display = 'none';
-		setAriaHidden( formContainer,  true );
-		setAriaHidden( videoContainer, false );
-		if ( videoContainer ) videoContainer.style.display = '';
-
-		// Signal other modules (video tracker — Phase 11) that the video is ready.
-		document.dispatchEvent( new CustomEvent( 'vlt:videoReady', {
-			detail: { state: vltState, videoKey: VIDEO_KEY },
-		} ) );
-	}
-
-	function showError( msg ) {
-		if ( errorEl ) {
-			errorEl.textContent = msg;
-			errorEl.style.display = '';
-		}
-	}
-
-	function hideError() {
-		if ( errorEl ) errorEl.style.display = 'none';
-	}
-
-	function setSubmitting( submitting ) {
-		if ( ! submitBtn ) return;
-		submitBtn.disabled    = submitting;
-		submitBtn.textContent = submitting
-			? ( i18n.submitting || 'Please wait…' )
-			: ( cfg.submitText  || 'Watch Now' );
 	}
 
 	function setAriaHidden( el, hidden ) {

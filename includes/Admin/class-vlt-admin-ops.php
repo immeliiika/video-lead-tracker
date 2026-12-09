@@ -29,7 +29,7 @@ class VLT_Admin_Ops {
 		$p = $wpdb->prefix;
 
 		$search  = sanitize_text_field( $args['s'] ?? '' );
-		$orderby = sanitize_key( $args['orderby'] ?? 'first_seen_at' );
+		$orderby = sanitize_key( $args['orderby'] ?? 'last_seen_at' );
 		$order   = strtoupper( sanitize_key( $args['order'] ?? 'DESC' ) );
 		$paged   = max( 1, (int) ( $args['paged'] ?? 1 ) );
 		$video   = sanitize_key( $args['video'] ?? '' );
@@ -39,11 +39,15 @@ class VLT_Admin_Ops {
 
 		$allowed_cols = [ 'id', 'primary_name', 'first_seen_at', 'last_seen_at', 'is_verified', 'avg_watch', 'videos_count', 'sessions_count' ];
 		if ( ! in_array( $orderby, $allowed_cols, true ) ) {
-			$orderby = 'first_seen_at';
+			$orderby = 'last_seen_at';
 		}
 		if ( ! in_array( $order, [ 'ASC', 'DESC' ], true ) ) {
 			$order = 'DESC';
 		}
+
+		$order_expr = ( 'last_seen_at' === $orderby )
+			? 'COALESCE( l.last_seen_at, l.first_seen_at )'
+			: $orderby;
 
 		$filter_vid_id = 0;
 		if ( $video ) {
@@ -94,7 +98,7 @@ class VLT_Admin_Ops {
 		        $join_sql
 		        $where
 		        GROUP BY l.id
-		        ORDER BY $orderby $order
+		        ORDER BY $order_expr $order, l.id $order
 		        LIMIT %d OFFSET %d";
 
 		$leads = $wpdb->get_results(
@@ -140,7 +144,7 @@ class VLT_Admin_Ops {
 	private static function render_lead_list() {
 		$data = self::get_leads_list( [
 			's'       => $_GET['s'] ?? '', // phpcs:ignore WordPress.Security.NonceVerification
-			'orderby' => $_GET['orderby'] ?? 'first_seen_at', // phpcs:ignore
+			'orderby' => $_GET['orderby'] ?? 'last_seen_at', // phpcs:ignore
 			'order'   => $_GET['order'] ?? 'DESC', // phpcs:ignore
 			'paged'   => $_GET['paged'] ?? 1, // phpcs:ignore
 			'video'   => $_GET['video'] ?? '', // phpcs:ignore

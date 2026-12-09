@@ -102,7 +102,7 @@ class VLT_Aggregator {
 			'updated_at'             => $now,
 		] );
 
-		delete_transient( 'vlt_overview_cache' );
+		VLT_Admin::clear_overview_cache( $video_id );
 	}
 
 	/**

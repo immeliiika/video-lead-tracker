@@ -159,6 +159,7 @@ class VLT_Widget extends \Elementor\Widget_Base {
 			'video_key'    => $video->video_key,
 			'video_url'    => $video_url,
 			'poster_url'   => $poster_url,
+			'otp_enabled'  => VLT_Frontend::is_otp_enabled_for_video( $video ),
 			'form_title'   => ( $settings['form_title'] ?? '' )
 				?: ( $video->form_title ?: __( 'Watch the Free Training', 'video-lead-tracker' ) ),
 			'name_label'   => $video->name_label   ?: __( 'Full Name',     'video-lead-tracker' ),

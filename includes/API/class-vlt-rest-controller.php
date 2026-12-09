@@ -289,6 +289,8 @@ class VLT_REST_Controller {
 		$body         = $request->get_json_params() ?: [];
 		$visitor_uuid = sanitize_text_field( $body['visitor_uuid'] ?? '' );
 		$session_uuid = sanitize_text_field( $body['session_uuid'] ?? '' );
+		$video_key    = sanitize_key( $body['video_key'] ?? '' );
+		$page_url     = esc_url_raw( $body['page_url'] ?? '' );
 		$name         = sanitize_text_field( $body['name']         ?? '' );
 		$mobile_raw   = sanitize_text_field( $body['mobile']       ?? '' );
 
@@ -317,13 +319,11 @@ class VLT_REST_Controller {
 
 		if ( $lead ) {
 			$lead_id = (int) $lead->id;
-			$update  = [ 'last_seen_at' => $now, 'updated_at' => $now ];
-
-			// Promote primary_name only if it was blank.
-			if ( empty( $lead->primary_name ) ) {
-				$update['primary_name'] = $name;
-			}
-			VLT_DB::update_lead( $lead_id, $update );
+			VLT_DB::update_lead( $lead_id, [
+				'primary_name' => $name,
+				'last_seen_at' => $now,
+				'updated_at'   => $now,
+			] );
 
 		} else {
 			$lead_id = VLT_DB::create_lead( [
@@ -359,30 +359,81 @@ class VLT_REST_Controller {
 		$new_token  = self::generate_identity_token();
 		$token_hash = self::hash_token( $new_token );
 
-		// ---- Attach visitor & bulk-migrate anonymous data ----
-		if ( $visitor_uuid ) {
+		// ---- Ensure visitor exists, attach lead & migrate anonymous data ----
+		$visitor = $visitor_uuid ? VLT_DB::get_visitor_by_uuid( $visitor_uuid ) : null;
+		if ( $visitor ) {
 			// Bulk-update all tables; returns video IDs whose summaries were migrated.
 			$migrated_video_ids = VLT_DB::attach_lead_to_visitor( $visitor_uuid, $lead_id );
 
 			// Update visitor row with lead_id + new token hash.
-			$visitor = VLT_DB::get_visitor_by_uuid( $visitor_uuid );
-			if ( $visitor ) {
-				VLT_DB::update_visitor( (int) $visitor->id, [
-					'lead_id'             => $lead_id,
-					'identity_token_hash' => $token_hash,
-					'last_seen_at'        => $now,
-					'updated_at'          => $now,
-				] );
-			}
+			VLT_DB::update_visitor( (int) $visitor->id, [
+				'lead_id'             => $lead_id,
+				'identity_token_hash' => $token_hash,
+				'last_seen_at'        => $now,
+				'updated_at'          => $now,
+			] );
 
 			// Re-aggregate migrated videos under the new lead_id so summaries are correct.
 			foreach ( $migrated_video_ids as $vid_id ) {
 				VLT_Aggregator::aggregate( $vid_id, $lead_id, $visitor_uuid );
 			}
+		} else {
+			// Fallback when session/init failed or had not completed yet.
+			$visitor_uuid = self::generate_uuid();
+			VLT_DB::create_visitor( [
+				'visitor_uuid'        => $visitor_uuid,
+				'lead_id'             => $lead_id,
+				'identity_token_hash' => $token_hash,
+				'first_seen_at'       => $now,
+				'last_seen_at'        => $now,
+				'created_at'          => $now,
+				'updated_at'          => $now,
+			] );
 		}
+
+		// ---- Ensure session exists & is attached to this lead ----
+		if ( $session_uuid ) {
+			VLT_DB::update_session( $session_uuid, [
+				'visitor_uuid'     => $visitor_uuid,
+				'lead_id'          => $lead_id,
+				'last_activity_at' => $now,
+				'updated_at'       => $now,
+			] );
+		} else {
+			$session_uuid = self::generate_uuid();
+			VLT_DB::create_session( [
+				'session_uuid'     => $session_uuid,
+				'visitor_uuid'     => $visitor_uuid,
+				'lead_id'          => $lead_id,
+				'started_at'       => $now,
+				'last_activity_at' => $now,
+				'landing_url'      => $page_url,
+				'ip_hash'          => $ip_hash,
+				'user_agent'       => self::get_user_agent(),
+				'device_type'      => self::detect_device( $ua_raw ),
+				'browser'          => self::detect_browser( $ua_raw ),
+				'os'               => self::detect_os( $ua_raw ),
+				'created_at'       => $now,
+				'updated_at'       => $now,
+			] );
+		}
+
+		// ---- Immediately associate lead with the current video (no playback required) ----
+		$video_id = 0;
+		if ( $video_key ) {
+			$video = VLT_DB::get_video_by_key( $video_key );
+			if ( $video ) {
+				$video_id = (int) $video->id;
+				VLT_DB::ensure_video_user_summary( $video_id, $lead_id, $visitor_uuid, $now );
+			}
+		}
+
+		VLT_Admin::clear_overview_cache( $video_id );
 
 		return self::success( [
 			'lead_id'           => $lead_id,
+			'visitor_uuid'      => $visitor_uuid,
+			'session_uuid'      => $session_uuid,
 			'identity_token'    => $new_token,
 			'normalized_mobile' => $normalized_mobile,
 			'mobile_hash'       => $mobile_hash,
@@ -1076,7 +1127,13 @@ class VLT_REST_Controller {
 	 * @return string|null  Normalized number or null if invalid.
 	 */
 	public static function normalize_mobile( $mobile ) {
-		$mobile = preg_replace( '/[^\d+]/', '', trim( (string) $mobile ) );
+		$mobile = strtr( (string) $mobile, [
+			'۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+			'۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+			'٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+			'٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+		] );
+		$mobile = preg_replace( '/[^\d+]/', '', trim( $mobile ) );
 
 		// Strip leading + sign.
 		if ( substr( $mobile, 0, 1 ) === '+' ) {

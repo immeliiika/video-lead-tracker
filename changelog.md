@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.1] - 2026-12-09
+
+### Fixed
+- **Immediate lead capture on submit**: `lead/submit` now receives `video_key` and immediately creates/updates a `vlt_video_user_summary` record via `VLT_DB::ensure_video_user_summary()`, so leads appear in Leads, Overview, and CSV exports right away without requiring the user to play the video or remain on the page.
+- **Repeat submissions & sorting**: re-submitting an existing mobile number updates `primary_name` and `last_seen_at`; Leads list, Overview Recent Leads, and Leads CSV export now sort by most recent activity (`COALESCE(last_seen_at, first_seen_at/created_at) DESC`).
+- **Frontend `identity_invalid` & multi-wrapper support**: fixed `vltState.visitorUuid` being wiped after `session/init` returned `identity_invalid`, added server-side visitor/session fallback on `lead/submit`, initialized all `.vlt-wrapper` instances (including Elementor popups / late-loaded DOM), normalized Persian/Arabic numerals and `+98`/`0098` prefixes, and appended `_wpnonce` to `sendBeacon` requests.
+- **Overview cache invalidation**: added `VLT_Admin::clear_overview_cache()` and replaced the stale `vlt_overview_cache` transient deletion in `VLT_Aggregator::aggregate()`.
+
+### Changed
+- `VLT_VERSION` bumped 1.6.0 → 1.6.1.
+
+---
+
 ## [1.6.0] - 2026-12-01
 
 ### Added

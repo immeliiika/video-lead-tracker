@@ -138,6 +138,7 @@ class VLT_Frontend {
 			'video_key'    => $video->video_key,
 			'video_url'    => $video_url,
 			'poster_url'   => $poster_url,
+			'otp_enabled'  => self::is_otp_enabled_for_video( $video ),
 			'form_title'   => $video->form_title         ?: __( 'Watch the Free Training', 'video-lead-tracker' ),
 			'name_label'   => $video->name_label         ?: __( 'Full Name', 'video-lead-tracker' ),
 			'mobile_label' => $video->mobile_label       ?: __( 'Mobile Number', 'video-lead-tracker' ),
@@ -148,6 +149,12 @@ class VLT_Frontend {
 	// -------------------------------------------------------------------------
 	// Asset enqueue + localize
 	// -------------------------------------------------------------------------
+
+	public static function is_otp_enabled_for_video( $video ) {
+		return $video
+			? ( (bool) $video->enable_otp && (bool) VLT_Settings::get( 'enable_otp' ) )
+			: false;
+	}
 
 	public static function enqueue_assets( $video_key, $video_url, $video_duration, $video = null ) {
 		if ( self::$enqueued ) {
@@ -166,9 +173,7 @@ class VLT_Frontend {
 		// Both the global master switch AND the per-video flag must be on.
 		// If only the per-video flag is set but the global switch is off, the REST
 		// endpoint rejects the request — so we must not show the OTP step at all.
-		$otp_enabled = $video
-			? ( (bool) $video->enable_otp && (bool) VLT_Settings::get( 'enable_otp' ) )
-			: false;
+		$otp_enabled = self::is_otp_enabled_for_video( $video );
 
 		wp_localize_script(
 			'vlt-frontend',
@@ -179,7 +184,7 @@ class VLT_Frontend {
 				'videoKey'   => $video_key,
 				'videoUrl'   => $video_url,
 				'duration'   => $video_duration,
-				'pageId'     => (int) get_the_ID(),
+				'pageId'     => (int) self::get_context_post_id(),
 				'submitText' => $submit_text,
 				'settings'   => [
 					'minValidRange'     => (int) VLT_Settings::get( 'min_valid_range_seconds' ),
@@ -211,9 +216,14 @@ class VLT_Frontend {
 	// -------------------------------------------------------------------------
 
 	public static function render_html( $args ) {
+		$otp_enabled = ! empty( $args['otp_enabled'] );
+		$submit_text = $args['submit_text'] ?? __( 'Watch Now', 'video-lead-tracker' );
 		ob_start();
 		?>
-		<div class="vlt-wrapper" data-video-key="<?php echo esc_attr( $args['video_key'] ); ?>">
+		<div class="vlt-wrapper"
+			data-video-key="<?php echo esc_attr( $args['video_key'] ); ?>"
+			data-otp-enabled="<?php echo $otp_enabled ? '1' : '0'; ?>"
+			data-submit-text="<?php echo esc_attr( $submit_text ); ?>">
 
 			<?php /* Loading spinner — visible on first load */ ?>
 			<div class="vlt-loading" aria-live="polite">
@@ -247,7 +257,7 @@ class VLT_Frontend {
 								name="mobile"
 								autocomplete="tel"
 								inputmode="numeric"
-								maxlength="11"
+								maxlength="14"
 								required
 							/>
 						</div>
@@ -354,6 +364,7 @@ class VLT_Frontend {
 			'video_key'    => $video->video_key,
 			'video_url'    => $video_url,
 			'poster_url'   => $poster_url,
+			'otp_enabled'  => self::is_otp_enabled_for_video( $video ),
 			'form_title'   => $video->form_title         ?: __( 'Watch the Free Training', 'video-lead-tracker' ),
 			'name_label'   => $video->name_label         ?: __( 'Full Name', 'video-lead-tracker' ),
 			'mobile_label' => $video->mobile_label       ?: __( 'Mobile Number', 'video-lead-tracker' ),

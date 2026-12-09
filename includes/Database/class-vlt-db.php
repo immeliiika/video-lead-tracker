@@ -726,6 +726,47 @@ class VLT_DB {
 	}
 
 	/**
+	 * Ensure a vlt_video_user_summary row exists for (video_id, lead_id) on lead submit,
+	 * so the lead appears in per-video reports and exports immediately without playback.
+	 */
+	public static function ensure_video_user_summary( $video_id, $lead_id, $visitor_uuid = null, $now = null ) {
+		global $wpdb;
+
+		$video_id = (int) $video_id;
+		$lead_id  = (int) $lead_id;
+		if ( ! $video_id || ! $lead_id ) {
+			return;
+		}
+
+		$now   = $now ?: current_time( 'mysql', true );
+		$table = $wpdb->prefix . 'vlt_video_user_summary';
+
+		$existing_id = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM {$table} WHERE video_id = %d AND lead_id = %d LIMIT 1",
+			$video_id,
+			$lead_id
+		) );
+
+		if ( $existing_id ) {
+			self::update_where( 'vlt_video_user_summary', [
+				'last_activity_at' => $now,
+				'updated_at'       => $now,
+			], [ 'id' => $existing_id ] );
+		} else {
+			self::insert( 'vlt_video_user_summary', [
+				'video_id'         => $video_id,
+				'lead_id'          => $lead_id,
+				'visitor_uuid'     => $visitor_uuid ?: null,
+				'sessions_count'   => 0,
+				'started'          => 0,
+				'reached_end'      => 0,
+				'last_activity_at' => $now,
+				'updated_at'       => $now,
+			] );
+		}
+	}
+
+	/**
 	 * Update last_position for drop-off analytics.
 	 * Only updates existing rows; does not create new summary rows.
 	 * Called for every video_exit event whose reason is not "ended".

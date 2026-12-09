@@ -53,6 +53,19 @@ class VLT_Admin {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Invalidate Overview dashboard transient caches.
+	 *
+	 * @param int $video_id Optional video ID whose scoped cache should also be cleared.
+	 */
+	public static function clear_overview_cache( $video_id = 0 ) {
+		delete_transient( 'vlt_overview_cache_0' );
+		$video_id = (int) $video_id;
+		if ( $video_id > 0 ) {
+			delete_transient( 'vlt_overview_cache_' . $video_id );
+		}
+	}
+
+	/**
 	 * Build overview payload (shared by SSR + REST).
 	 *
 	 * @param string $filter_video_key Video key or empty for all.
@@ -112,7 +125,7 @@ class VLT_Admin {
 					 FROM {$p}vlt_video_user_summary s
 					 JOIN {$p}vlt_leads l ON l.id = s.lead_id
 					 WHERE s.video_id = %d
-					 ORDER BY l.first_seen_at DESC
+					 ORDER BY COALESCE( l.last_seen_at, l.first_seen_at ) DESC, l.id DESC
 					 LIMIT 10",
 					$filter_vid_id
 				) );
@@ -145,7 +158,7 @@ class VLT_Admin {
 					 FROM {$p}vlt_leads l
 					 LEFT JOIN {$p}vlt_video_user_summary s ON s.lead_id = l.id
 					 GROUP BY l.id
-					 ORDER BY l.first_seen_at DESC
+					 ORDER BY COALESCE( l.last_seen_at, l.first_seen_at ) DESC, l.id DESC
 					 LIMIT 10"
 				);
 

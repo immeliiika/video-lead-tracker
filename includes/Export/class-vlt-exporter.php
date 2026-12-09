@@ -87,7 +87,7 @@ class VLT_Exporter {
 				 FROM {$p}vlt_leads l
 				 JOIN {$p}vlt_video_user_summary s ON s.lead_id = l.id AND s.video_id = %d
 				 GROUP BY l.id
-				 ORDER BY l.created_at DESC",
+				 ORDER BY COALESCE( l.last_seen_at, l.created_at ) DESC, l.id DESC",
 				$filter_vid_id
 			) );
 			$slug = sanitize_file_name( $video );
@@ -105,7 +105,7 @@ class VLT_Exporter {
 				 FROM {$p}vlt_leads l
 				 LEFT JOIN {$p}vlt_video_user_summary s ON s.lead_id = l.id
 				 GROUP BY l.id
-				 ORDER BY l.created_at DESC"
+				 ORDER BY COALESCE( l.last_seen_at, l.created_at ) DESC, l.id DESC"
 			);
 			self::stream_headers( 'vlt-leads-' . gmdate( 'Y-m-d' ) . '.csv' );
 		}
