@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.5] - 2026-12-10
+
+### Changed
+- **CarnoTV 3-Column Grid Layout**: updated `#ka-videos-root .ka-grid` to display 3 larger video cards per row on desktop (2 per row on tablet, 1 on mobile) with tuned spacing and typography in `assets/css/vlt-carnotv.css`.
+- `VLT_VERSION` bumped 1.6.4 → 1.6.5.
+
+---
+
 ## [1.6.4] - 2026-12-10
 
 ### Added

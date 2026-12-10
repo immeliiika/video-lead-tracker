@@ -1,4 +1,9 @@
-/* CarnoTV Archive — Aparat-style Cards, Hover Preview & Prominent Watch Button */
+/* CarnoTV Archive — Aparat-style Cards, 3-Column Grid, Hover Preview & Watch Button */
+
+#ka-videos-root .ka-grid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 22px;
+}
 
 #ka-videos-root .ka-grid .ka-card {
 	border-radius: 16px;
@@ -114,37 +119,37 @@
 
 /* Card Body — Aparat-style layout */
 #ka-videos-root .ka-grid .ka-card .ka-card-body {
-	padding: 13px 14px 14px;
+	padding: 15px 16px 16px;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
 }
 
 #ka-videos-root .ka-grid .ka-card .ka-card-title {
-	margin: 0 0 8px;
-	font-size: 14px;
+	margin: 0 0 9px;
+	font-size: 15px;
 	font-weight: 800;
-	line-height: 1.65;
+	line-height: 1.68;
 	color: var(--ink, #14171e) !important;
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
-	min-height: calc(1.65em * 2);
+	min-height: calc(1.68em * 2);
 }
 
 #ka-videos-root .ka-grid .ka-card .ka-aparat-info {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	margin-bottom: 12px;
+	gap: 5px;
+	margin-bottom: 13px;
 }
 
 #ka-videos-root .ka-grid .ka-card .ka-channel-row {
 	display: flex;
 	align-items: center;
 	gap: 7px;
-	font-size: 12px;
+	font-size: 12.5px;
 	font-weight: 600;
 	color: var(--ink-2, #2b313c);
 	line-height: 1.5;
@@ -171,8 +176,8 @@
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 5px;
-	min-height: 19px;
-	font-size: 12px;
+	min-height: 20px;
+	font-size: 12.5px;
 	font-weight: 600;
 	color: var(--muted, #646c7c);
 	line-height: 1.5;
@@ -216,13 +221,13 @@
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	min-height: 36px;
-	padding: 7px 13px;
+	min-height: 38px;
+	padding: 8px 15px;
 	border-radius: 10px;
 	border: 1px solid var(--brand, #2d2c74);
 	background: var(--brand, #2d2c74) !important;
 	color: #ffffff !important;
-	font-size: 12.5px;
+	font-size: 13px;
 	font-weight: 800;
 	line-height: 1.35;
 	text-decoration: none !important;
@@ -252,13 +257,25 @@
 }
 
 #ka-videos-root .ka-grid .ka-card button.ka-like-btn {
-	min-height: 36px;
-	padding: 6px 11px;
+	min-height: 38px;
+	padding: 6px 12px;
+}
+
+@media (max-width: 1023px) {
+	#ka-videos-root .ka-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px;
+	}
 }
 
 @media (max-width: 639px) {
+	#ka-videos-root .ka-grid {
+		grid-template-columns: 1fr;
+		gap: 16px;
+	}
+
 	#ka-videos-root .ka-grid .ka-card .ka-card-title {
-		font-size: 15px;
+		font-size: 15.5px;
 		min-height: 0;
 	}
 
