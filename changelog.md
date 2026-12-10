@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.4] - 2026-12-10
+
+### Added
+- **CarnoTV Aparat-style Video Cards & Hover Preview** (`VLT_CarnoTV`):
+  - Added batch REST endpoint `GET /wp-json/karno/v1/videos-meta` and `karno_video_meta` field on `vlt_video` returning video stream URL, poster fallback, formatted duration, view count (from `vlt_page_visits`, `vlt_video_events`, and `vlt_video_user_summary`), Persian relative publish time, and Jalali date.
+  - Added `assets/js/vlt-carnotv.js` and `assets/css/vlt-carnotv.css` to upgrade `#ka-videos-root` cards on `/carnotv/` with Aparat-style muted hover video previews (automatically reverting to the cover image on mouse leave), bottom-left duration badges, channel row, view count & publication date below each video, and a high-contrast `مشاهده ویدیو` button.
+
+### Changed
+- `VLT_VERSION` bumped 1.6.3 → 1.6.4.
+
+---
+
 ## [1.6.3] - 2026-12-10
 
 ### Changed

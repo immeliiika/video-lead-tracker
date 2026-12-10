@@ -1,0 +1,277 @@
+/* CarnoTV Archive — Aparat-style Cards, Hover Preview & Prominent Watch Button */
+
+#ka-videos-root .ka-grid .ka-card {
+	border-radius: 16px;
+	background: var(--card, #ffffff);
+	border: 1px solid var(--line, #e6e2d8);
+	transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-thumb-wrap {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	background: #14171e;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-thumb-link {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-thumb-img {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	transition: transform 0.32s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card.is-previewing .ka-thumb-img {
+	transform: none;
+}
+
+/* Hover muted video preview */
+#ka-videos-root .ka-grid .ka-card .ka-preview-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	z-index: 2;
+	opacity: 0;
+	pointer-events: none;
+	background: #000000;
+	transition: opacity 0.2s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-preview-video.is-visible {
+	opacity: 1;
+}
+
+/* Subtle bottom progress line while buffering hover preview */
+#ka-videos-root .ka-grid .ka-card .ka-preview-progress {
+	position: absolute;
+	bottom: 0;
+	inset-inline: 0;
+	height: 3px;
+	z-index: 4;
+	opacity: 0;
+	pointer-events: none;
+	background: linear-gradient(90deg, rgba(237, 28, 36, 0.2), #ed1c24, rgba(237, 28, 36, 0.2));
+	background-size: 200% 100%;
+	transition: opacity 0.16s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card.is-preview-loading .ka-preview-progress {
+	opacity: 1;
+	animation: ka-preview-bar 1s linear infinite;
+}
+
+@keyframes ka-preview-bar {
+	0% { background-position: 200% 0; }
+	100% { background-position: -200% 0; }
+}
+
+/* Aparat-style duration badge (bottom-left of thumbnail) */
+#ka-videos-root .ka-grid .ka-card .ka-duration-badge {
+	position: absolute;
+	bottom: 8px;
+	left: 8px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2px 7px;
+	border-radius: 6px;
+	background: rgba(15, 17, 23, 0.84);
+	backdrop-filter: blur(2px);
+	color: #ffffff;
+	font-size: 11.5px;
+	font-weight: 700;
+	line-height: 1.5;
+	letter-spacing: 0.2px;
+	direction: ltr;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+	transition: opacity 0.18s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card.is-previewing .ka-duration-badge {
+	opacity: 0;
+}
+
+#ka-videos-root .ka-grid .ka-card a.ka-cat-badge,
+#ka-videos-root .ka-grid .ka-card .ka-bookmark-btn {
+	z-index: 4;
+}
+
+/* Card Body — Aparat-style layout */
+#ka-videos-root .ka-grid .ka-card .ka-card-body {
+	padding: 13px 14px 14px;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-card-title {
+	margin: 0 0 8px;
+	font-size: 14px;
+	font-weight: 800;
+	line-height: 1.65;
+	color: var(--ink, #14171e) !important;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	min-height: calc(1.65em * 2);
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-aparat-info {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-bottom: 12px;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-channel-row {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ink-2, #2b313c);
+	line-height: 1.5;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-channel-avatar {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex-shrink: 0;
+	border: 1px solid var(--line, #e6e2d8);
+	background: var(--paper-2, #efede6);
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-channel-name {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-card-meta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 5px;
+	min-height: 19px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--muted, #646c7c);
+	line-height: 1.5;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-meta-item {
+	display: inline-flex;
+	align-items: center;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-meta-dot {
+	opacity: 0.7;
+	font-weight: 900;
+}
+
+#ka-videos-root .ka-grid .ka-card .ka-meta-skeleton {
+	display: inline-block;
+	width: 128px;
+	height: 12px;
+	border-radius: 4px;
+	background: linear-gradient(90deg, var(--paper-2, #efede6) 25%, var(--line, #e6e2d8) 50%, var(--paper-2, #efede6) 75%);
+	background-size: 200% 100%;
+	animation: ka-shimmer 1.3s infinite;
+}
+
+/* Footer — Prominent Watch Button + Like Button */
+#ka-videos-root .ka-grid .ka-card .ka-card-foot {
+	margin-top: auto;
+	padding-top: 11px;
+	border-top: 1px solid var(--paper-2, #efede6);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+#ka-videos-root .ka-grid .ka-card a.ka-card-read,
+#ka-videos-root .ka-grid .ka-card a.ka-card-read:visited,
+#ka-videos-root .ka-grid .ka-card:hover a.ka-card-read {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 7px 13px;
+	border-radius: 10px;
+	border: 1px solid var(--brand, #2d2c74);
+	background: var(--brand, #2d2c74) !important;
+	color: #ffffff !important;
+	font-size: 12.5px;
+	font-weight: 800;
+	line-height: 1.35;
+	text-decoration: none !important;
+	white-space: nowrap;
+	box-shadow: 0 4px 12px -4px rgba(45, 44, 116, 0.45);
+	transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+#ka-videos-root .ka-grid .ka-card a.ka-card-read:hover,
+#ka-videos-root .ka-grid .ka-card a.ka-card-read:focus-visible {
+	background: var(--cta, #ed1c24) !important;
+	border-color: var(--cta, #ed1c24);
+	color: #ffffff !important;
+	transform: translateY(-1px);
+	box-shadow: 0 8px 18px -6px rgba(237, 28, 36, 0.55);
+}
+
+#ka-videos-root .ka-grid .ka-card a.ka-card-read:focus-visible {
+	outline: 2px solid var(--brand-tint, #e7e6f3);
+	outline-offset: 2px;
+}
+
+#ka-videos-root .ka-grid .ka-card a.ka-card-read svg {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+}
+
+#ka-videos-root .ka-grid .ka-card button.ka-like-btn {
+	min-height: 36px;
+	padding: 6px 11px;
+}
+
+@media (max-width: 639px) {
+	#ka-videos-root .ka-grid .ka-card .ka-card-title {
+		font-size: 15px;
+		min-height: 0;
+	}
+
+	#ka-videos-root .ka-grid .ka-card a.ka-card-read {
+		padding: 8px 14px;
+		font-size: 13px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#ka-videos-root .ka-grid .ka-card .ka-preview-video,
+	#ka-videos-root .ka-grid .ka-card .ka-duration-badge,
+	#ka-videos-root .ka-grid .ka-card a.ka-card-read {
+		transition: none;
+	}
+}

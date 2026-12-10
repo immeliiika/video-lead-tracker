@@ -39,6 +39,7 @@ class VLT_Plugin {
 		VLT_Likes_Controller::init();
 		VLT_SMS_Triggers::init();
 		VLT_Frontend::init();
+		VLT_CarnoTV::init();
 
 		// Elementor integration — only when Elementor is active.
 		// We defer require_once of files that extend Elementor base classes until the
