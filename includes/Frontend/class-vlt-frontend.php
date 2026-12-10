@@ -508,6 +508,42 @@ class VLT_Frontend {
 	}
 
 	// -------------------------------------------------------------------------
+	// Shared helpers for CTA shortcodes
+	// -------------------------------------------------------------------------
+
+	private static function format_cta_title( $raw_title ) {
+		$escaped = esc_html( $raw_title );
+		$escaped = preg_replace( '/\{hl\}(.*?)\{\/hl\}/us', '<span class="vlt-cta-hl">$1</span>', $escaped );
+		$escaped = preg_replace( '/\{red\}(.*?)\{\/red\}/us', '<span class="vlt-cta-hl-red">$1</span>', $escaped );
+		return $escaped;
+	}
+
+	private static function build_cta_button_inner( $raw_label ) {
+		$clean_label = preg_replace( '/\s*(?:←|→|->)\s*$/u', '', trim( (string) $raw_label ) );
+		if ( '' === $clean_label ) {
+			$clean_label = trim( (string) $raw_label );
+		}
+		$arrow_svg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+		return '<span class="vlt-cta-btn-label">' . esc_html( $clean_label ) . '</span>'
+			. '<span class="vlt-cta-ar" aria-hidden="true">' . $arrow_svg . '</span>';
+	}
+
+	private static function render_cta_icon_markup( $raw_icon ) {
+		$trimmed = trim( (string) $raw_icon );
+		if ( '' === $trimmed || '🚗' === $trimmed ) {
+			return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+				. '<path d="M5.5 11.5L7.4 6.8A2 2 0 0 1 9.25 5.5h5.5a2 2 0 0 1 1.85 1.3l1.9 4.7"/>'
+				. '<path d="M4.5 11.5h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/>'
+				. '<circle cx="8" cy="14.5" r="1"/>'
+				. '<circle cx="16" cy="14.5" r="1"/>'
+				. '<path d="M10.5 14.5h3"/>'
+				. '<path d="M6 17.5v1.6M18 17.5v1.6"/>'
+				. '</svg>';
+		}
+		return esc_html( $trimmed );
+	}
+
+	// -------------------------------------------------------------------------
 	// [vlt_midcta] — Mid-page call-to-action
 	// -------------------------------------------------------------------------
 
@@ -515,6 +551,7 @@ class VLT_Frontend {
 		$atts = shortcode_atts(
 			[
 				'icon'        => '🚗',
+				'eyebrow'     => 'آموزش جامع و عملی کارنو',
 				'title'       => '',
 				'text'        => '',
 				'button_url'  => '#',
@@ -525,21 +562,32 @@ class VLT_Frontend {
 		);
 		wp_enqueue_style( 'vlt-frontend' );
 
-		$icon = esc_html( $atts['icon'] );
+		$icon_html = self::render_cta_icon_markup( $atts['icon'] );
+		$eyebrow   = trim( (string) $atts['eyebrow'] );
+		if ( 'none' === strtolower( $eyebrow ) || '0' === $eyebrow ) {
+			$eyebrow = '';
+		}
 
 		// Support content as title fallback
-		$title = esc_html( $atts['title'] );
-		if ( ! $title && $content ) {
+		$title_raw = trim( (string) $atts['title'] );
+		if ( '' !== $title_raw ) {
+			$title = self::format_cta_title( $title_raw );
+		} elseif ( $content ) {
 			$title = wp_kses_post( do_shortcode( $content ) );
+		} else {
+			$title = '';
 		}
 
 		$text = esc_html( $atts['text'] );
 		$url  = esc_url( $atts['button_url'] );
-		$btn  = esc_html( $atts['button_text'] );
+		$btn  = trim( (string) $atts['button_text'] );
 
-		$html = '<div class="vlt-midcta">';
-		$html .= '<span class="vlt-midcta-icon">' . $icon . '</span>';
+		$html  = '<div class="vlt-midcta">';
+		$html .= '<span class="vlt-midcta-icon" aria-hidden="true">' . $icon_html . '</span>';
 		$html .= '<div class="vlt-midcta-text">';
+		if ( '' !== $eyebrow ) {
+			$html .= '<span class="vlt-midcta-eyebrow"><span class="vlt-cta-dot" aria-hidden="true"></span>' . esc_html( $eyebrow ) . '</span>';
+		}
 		if ( $title ) {
 			$html .= '<b class="vlt-midcta-title">' . $title . '</b>';
 		}
@@ -547,8 +595,10 @@ class VLT_Frontend {
 			$html .= '<span class="vlt-midcta-desc">' . $text . '</span>';
 		}
 		$html .= '</div>';
-		if ( $url && $btn ) {
-			$html .= '<a href="' . $url . '" class="vlt-midcta-btn">' . $btn . '</a>';
+		if ( $url && '' !== $btn ) {
+			$html .= '<div class="vlt-midcta-action">';
+			$html .= '<a href="' . $url . '" class="vlt-midcta-btn">' . self::build_cta_button_inner( $btn ) . '</a>';
+			$html .= '</div>';
 		}
 		$html .= '</div>';
 
@@ -568,28 +618,38 @@ class VLT_Frontend {
 				'points'      => '',
 				'button_url'  => '#',
 				'button_text' => '',
+				'note'        => 'مشاهده سرفصل‌های کامل و جزئیات ثبت‌نام',
 			],
 			$atts,
 			'vlt_cta'
 		);
 		wp_enqueue_style( 'vlt-frontend' );
 
-		$badge = esc_html( $atts['badge'] );
-		$title = esc_html( $atts['title'] );
-		$text  = esc_html( $atts['text'] );
-		$url   = esc_url( $atts['button_url'] );
-		$btn   = esc_html( $atts['button_text'] );
-
-		// Support content as title fallback
-		if ( ! $title && $content ) {
-			$title = wp_kses_post( do_shortcode( $content ) );
+		$badge_raw = preg_replace( '/^\s*🚗\s*/u', '', trim( (string) $atts['badge'] ) );
+		$badge     = esc_html( $badge_raw );
+		$title_raw = trim( (string) $atts['title'] );
+		$text      = esc_html( $atts['text'] );
+		$url       = esc_url( $atts['button_url'] );
+		$btn       = trim( (string) $atts['button_text'] );
+		$note      = trim( (string) $atts['note'] );
+		if ( 'none' === strtolower( $note ) || '0' === $note ) {
+			$note = '';
 		}
 
-		$html = '<div class="vlt-cta">';
+		// Support content as title fallback
+		if ( '' !== $title_raw ) {
+			$title = self::format_cta_title( $title_raw );
+		} elseif ( $content ) {
+			$title = wp_kses_post( do_shortcode( $content ) );
+		} else {
+			$title = '';
+		}
+
+		$html  = '<div class="vlt-cta">';
 		$html .= '<div class="vlt-cta-inner">';
 
 		if ( $badge ) {
-			$html .= '<span class="vlt-cta-badge">' . $badge . '</span>';
+			$html .= '<span class="vlt-cta-badge"><span class="vlt-cta-dot" aria-hidden="true"></span>' . $badge . '</span>';
 		}
 		if ( $title ) {
 			$html .= '<h2 class="vlt-cta-title">' . $title . '</h2>';
@@ -603,17 +663,23 @@ class VLT_Frontend {
 		if ( $points_raw ) {
 			$points = array_map( 'trim', explode( '|', $points_raw ) );
 			$html .= '<div class="vlt-cta-points">';
-			$check_svg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>';
+			$check_svg = '<span class="vlt-cta-check" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>';
 			foreach ( $points as $point ) {
 				if ( $point !== '' ) {
-					$html .= '<span class="vlt-cta-point">' . $check_svg . ' ' . esc_html( $point ) . '</span>';
+					$html .= '<span class="vlt-cta-point">' . $check_svg . '<span class="vlt-cta-point-text">' . esc_html( $point ) . '</span></span>';
 				}
 			}
 			$html .= '</div>';
 		}
 
-		if ( $url && $btn ) {
-			$html .= '<a href="' . $url . '" class="vlt-cta-btn">' . $btn . ' <span class="ar">←</span></a>';
+		if ( $url && '' !== $btn ) {
+			$html .= '<div class="vlt-cta-action">';
+			$html .= '<a href="' . $url . '" class="vlt-cta-btn">' . self::build_cta_button_inner( $btn ) . '</a>';
+			if ( '' !== $note ) {
+				$shield_svg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>';
+				$html .= '<p class="vlt-cta-note">' . $shield_svg . '<span>' . esc_html( $note ) . '</span></p>';
+			}
+			$html .= '</div>';
 		}
 
 		$html .= '</div></div>';

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.2] - 2026-12-10
+
+### Changed
+- **High-CTR Carno Design System Redesign for `[vlt_midcta]` & `[vlt_cta]`**:
+  - Redesigned `[vlt_midcta]` as a Carno warm paper (`#F6F4EF`) card with subtle `52px` grid + radial wash, 4px brand-to-red top bar, linear stroke SVG icon box (`#E7E6F3`), eyebrow pill (`eyebrow` attribute), and full-width mobile red CTA button (`#ED1C24`).
+  - Redesigned `[vlt_cta]` as a Carno dark ink-to-navy flagship block (`#14171E` → `#2D2C74`) with `56px` subtle white grid, gold badge pill (`#C8922A` / `#F7D48B`) so the primary red CTA button remains the sole `#ED1C24` focal point, frosted benefit chips, animated RTL directional arrow, subtle button light-sweep sheen, and friction-reducing trust note (`note` attribute).
+  - Added optional `{hl}...{/hl}` and `{red}...{/red}` title highlight tokens and automatic duplicate-arrow deduplication in CTA buttons.
+  - `VLT_VERSION` bumped 1.6.1 → 1.6.2.
+
+### Fixed
+- **Elementor Global Kit Contrast Overrides**: protected `.vlt-midcta-btn`, `.vlt-cta-btn`, and `h2.vlt-cta-title` against Elementor kit global link/heading color overrides (`#ED1C24` links and `#2C2D74` headings) that previously hid button labels and CTA headlines, and added balanced bottom spacing (`margin: 34px 0`) to `[vlt_midcta]`.
+
+---
+
 ## [1.6.1] - 2026-12-09
 
 ### Fixed
