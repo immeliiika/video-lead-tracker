@@ -511,6 +511,14 @@ class VLT_Frontend {
 	// Shared helpers for CTA shortcodes
 	// -------------------------------------------------------------------------
 
+	private static function resolve_cta_button_url( $raw_url ) {
+		$trimmed = trim( (string) $raw_url );
+		if ( '' === $trimmed || '#' === $trimmed || '#product' === strtolower( $trimmed ) ) {
+			return 'https://sepehralimohammadi.com/product/';
+		}
+		return esc_url( $trimmed );
+	}
+
 	private static function format_cta_title( $raw_title ) {
 		$escaped = esc_html( $raw_title );
 		$escaped = preg_replace( '/\{hl\}(.*?)\{\/hl\}/us', '<span class="vlt-cta-hl">$1</span>', $escaped );
@@ -554,7 +562,7 @@ class VLT_Frontend {
 				'eyebrow'     => 'آموزش جامع و عملی کارنو',
 				'title'       => '',
 				'text'        => '',
-				'button_url'  => '#',
+				'button_url'  => 'https://sepehralimohammadi.com/product/',
 				'button_text' => '',
 			],
 			$atts,
@@ -579,7 +587,7 @@ class VLT_Frontend {
 		}
 
 		$text = esc_html( $atts['text'] );
-		$url  = esc_url( $atts['button_url'] );
+		$url  = self::resolve_cta_button_url( $atts['button_url'] );
 		$btn  = trim( (string) $atts['button_text'] );
 
 		$html  = '<div class="vlt-midcta">';
@@ -616,7 +624,7 @@ class VLT_Frontend {
 				'title'       => '',
 				'text'        => '',
 				'points'      => '',
-				'button_url'  => '#',
+				'button_url'  => 'https://sepehralimohammadi.com/product/',
 				'button_text' => '',
 				'note'        => 'مشاهده سرفصل‌های کامل و جزئیات ثبت‌نام',
 			],
@@ -629,7 +637,7 @@ class VLT_Frontend {
 		$badge     = esc_html( $badge_raw );
 		$title_raw = trim( (string) $atts['title'] );
 		$text      = esc_html( $atts['text'] );
-		$url       = esc_url( $atts['button_url'] );
+		$url       = self::resolve_cta_button_url( $atts['button_url'] );
 		$btn       = trim( (string) $atts['button_text'] );
 		$note      = trim( (string) $atts['note'] );
 		if ( 'none' === strtolower( $note ) || '0' === $note ) {

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.6.3] - 2026-12-10
+
+### Changed
+- **CTA Product URL Redirect**: updated `[vlt_midcta]` and `[vlt_cta]` buttons so default, `#`, and `#product` `button_url` values automatically resolve to `https://sepehralimohammadi.com/product/` across all existing articles while still honoring explicit custom URLs.
+- `VLT_VERSION` bumped 1.6.2 → 1.6.3.
+
+---
+
 ## [1.6.2] - 2026-12-10
 
 ### Changed
